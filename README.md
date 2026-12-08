@@ -64,25 +64,48 @@ If Docker reports a TLS handshake timeout while downloading an image, pull the i
 
 ## Architecture
 
-```text
-React + TypeScript → Nginx → FastAPI services
-                              ├─ Auth → PostgreSQL
-                              ├─ Social → Neo4j
-                              └─ Feed → PostgreSQL + Redis
+```mermaid
+flowchart TB
+    Browser["React + TypeScript"] -->|"API requests and live comments"| Gateway["Nginx gateway"]
 
-Onboarding / settings → Agent Service Planner → saved search plan
-Onboarding / scheduler → generation job → generation worker → Agent Service
-Verified briefing → PostgreSQL → fanout worker → owner and friend feed deliveries
+    subgraph Stack["Morrow · Docker Compose"]
+        Gateway --> Auth["Auth Service"]
+        Gateway --> Social["Social Service"]
+        Gateway --> Feed["Feed Service"]
+
+        Auth -->|"Accounts, plans, and first job"| Postgres[("PostgreSQL")]
+        Social -->|"Friendships and requests"| Neo4j[("Neo4j")]
+        Feed -->|"Validate session"| Auth
+        Feed -->|"Check friendship"| Social
+        Feed -->|"Posts, deliveries, and comments"| Postgres
+        Feed <-->|"Feed cache and comment notifications"| Redis[("Redis")]
+
+        Auth -->|"Plan on onboarding or interest change"| Agent["Agent Service · LangGraph"]
+        Scheduler["Midnight scheduler"] -->|"Save daily job"| Postgres
+        Auth -.->|"Signal first job"| Redis
+        Scheduler -.->|"Signal daily job"| Redis
+        Redis -.->|"Wake generation worker"| Generation["Generation worker"]
+        Generation <-->|"Claim jobs and publish briefings"| Postgres
+        Generation -->|"Run daily workflow with saved plan"| Agent
+        Postgres -->|"Publication outbox"| Fanout["Fanout worker"]
+        Fanout -->|"Read friends and relationship changes"| Social
+        Fanout -->|"Write feed deliveries"| Postgres
+        Fanout -->|"Refresh feed caches"| Redis
+    end
+
+    Agent --> Providers["Groq · Tavily · YouTube"]
 ```
 
 | Component | Responsibility |
 | --- | --- |
+| React and Nginx | The TypeScript frontend and public `/api/v1` routes share one browser origin. Nginx routes requests to the internal APIs and forwards the live comment stream. |
 | Auth service | Email verification, password and Google sign-in, sessions, profiles, preferences, and saved search plans. Passwords use Argon2id, and browser sessions use HttpOnly cookies. |
 | Social service | Username lookup and friend request operations. Neo4j stores accepted friendships. |
 | Feed service | Cursor-paginated feeds, article details, source links, and comment threads. The service checks ownership or current friendship before serving private content, including cached articles. |
-| PostgreSQL | Durable storage for accounts, search plans, generation jobs, articles, comments, and feed deliveries. |
-| Redis | Caches recent feed IDs and article content, signals background work, and carries live comment notifications. Feed reads can fall back to PostgreSQL when the cache is unavailable. |
-| Background workers | The scheduler queues due jobs, the generation worker runs the agents, and the fanout worker creates feed deliveries for the owner and accepted friends. |
+| Agent service | Runs the LangGraph planner and daily generation workflow behind an internal API. Only this service receives the research and model provider credentials. |
+| PostgreSQL | Durable storage for accounts, search plans, generation jobs, articles, comments, feed deliveries, and publication events. |
+| Redis | Caches recent feed IDs and article content, signals background work through Streams, and carries live comment notifications. Feed reads can fall back to PostgreSQL when the cache is unavailable. |
+| Background workers | The scheduler queues due jobs, the generation worker calls the Agent Service and publishes briefings, and the fanout worker creates feed deliveries for the owner and accepted friends. |
 
 ### How the agents build a briefing
 
@@ -91,22 +114,13 @@ Verified briefing → PostgreSQL → fanout worker → owner and friend feed del
 3. **Writer.** Turn the research into a digest with citations to the underlying sources.
 4. **Verifier.** Check claims against the cited evidence and request a rewrite when the digest fails its checks. Only content that passes verification is eligible for publication.
 
-Generation jobs are stored in PostgreSQL, and the generation worker records progress and publishes the verified briefing. The fanout worker adds a reference to that post to each recipient's feed. Previously published briefings remain readable if a new generation job fails.
+Generation jobs and retries are tracked in PostgreSQL. Redis Streams wake the generation worker, and the worker polls PostgreSQL to recover missed signals. Previously published briefings remain readable if a new generation job fails.
 
-## Local performance experiment
+### How shared feeds and comments work
 
-A k6 burst test started **1,000 distinct simulated readers** together. Each reader loaded a seeded feed and opened an article. Both runs used prewarmed Redis and the same 16-slot internal auth limit.
-
-| Metric | HTTPX | aiohttp |
-| --- | ---: | ---: |
-| Feed-to-article p95 | 53.24 s | 37.76 s |
-| Feed request p95 | 29.63 s | 26.21 s |
-| Article request p95 | 28.88 s | 24.13 s |
-| HTTP requests per second | 36.72 | 51.81 |
-| Completed reader journeys | 1,000 | 1,000 |
-| HTTP failures | 0 | 0 |
-
-Changing the internal auth HTTP client from HTTPX to aiohttp reduced end-to-end p95 by **29% in this local comparison**. Both runs missed the 500 ms per-endpoint latency target. The benchmark measures reads of existing posts on a local stack. [Reproduction steps and profiling notes](news-feed-system/README.md#load-test-the-local-feed)
+1. **Publish and distribute.** The generation worker saves the briefing, sources, and publication event in one PostgreSQL transaction. The fanout worker writes a delivery for each accepted friend that points to the original briefing. When a friendship is accepted, the worker backfills recent briefings in both directions and refreshes the affected feed caches.
+2. **Read with current permissions.** The Feed Service validates the session through Auth and checks current friendships through Social. It batch-loads feed cards from cached post IDs or PostgreSQL and returns them newest first with a cursor. Removing a friend revokes their access even while a cached entry exists.
+3. **Update discussions live.** The Feed Service checks the same permissions before reading or adding comments. Comments and replies are stored in PostgreSQL. Redis carries change notifications, and the Feed Service forwards them to open article pages over server-sent events so the browser can refresh the thread.
 
 ## Project layout
 
@@ -119,4 +133,3 @@ Changing the internal auth HTTP client from HTTPX to aiohttp reduced end-to-end 
 | [`news-feed-system/workers/fanout/`](news-feed-system/workers/fanout/) | Feed delivery worker. |
 | [`backend/src/`](backend/src/) | LangGraph workflow, provider integrations, and internal Agent Service. |
 | [`news-feed-system/sql/`](news-feed-system/sql/) | PostgreSQL schema, migrations, and sample data. |
-| [`news-feed-system/load-tests/`](news-feed-system/load-tests/) | k6 scenarios and temporary benchmark fixtures. |

@@ -80,71 +80,6 @@ Invoke-RestMethod "http://localhost:8080/api/v1/news/$($page.items[0].id)" -Head
 
 The sample includes an article, its source, and a comment. The demo token enables a single local identity and is disabled when unset. Set `FEED_PORT` to use a different host port. Open `http://localhost:8080/docs` for OpenAPI documentation.
 
-## Load-test the local feed
-
-Open Docker Desktop. From `news-feed-system`, start the app with `docker compose up -d --build --wait`. Sign in with a local password account and make sure its home feed contains at least one briefing. For a new account, register, get the verification code from `http://localhost:8025`, and finish onboarding first.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\load-tests\run.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\load-tests\run.ps1 -Users 10 -Duration 30s
-```
-
-The launcher prompts for your Morrow credentials and runs k6 in Docker. Start with one simulated reader, then try ten. The summary shows requests per second, failures, and response times for feed and article reads. While it runs, use `docker compose stats` in a second terminal to watch CPU and memory.
-
-To benchmark locally before deployment, run the distinct-account test from `news-feed-system`.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\load-tests\run-local-scale.ps1 -Readers 1000 -Label baseline
-```
-
-The script creates 1,000 temporary local accounts with five published stories each. Each reader starts one feed-to-article journey at the beginning of the run. k6 checks how many journeys succeeded within two minutes, the HTTP failure rate, and the p95 for each endpoint. The script saves a timestamped summary file and removes the seeded accounts and stories. After making a change, use the same reader count with `-Label after` and compare both reports. The dataset exercises personal feeds.
-
-Add `-WarmCache` to prepopulate and verify the Redis entries for all benchmark feeds and articles before the readers start. Run with and without the switch at the same reader count to measure the effect of a warm cache. The benchmark cleans up the temporary cache keys along with its database fixtures.
-
-`FEED_AUTH_CONCURRENCY` sets the Feed Service's concurrent internal auth calls and matching aiohttp connection limit. The local Compose default is 16. Restart the Feed Service through Compose when changing the setting.
-
-In a local burst test with 1,000 distinct reader accounts, prewarmed Redis, and a 16-slot auth limit, switching the internal auth client from HTTPX to aiohttp reduced the p95 time to load a feed and open an article from 53.24 s to 37.76 s (29%). Feed p95 went from 29.63 s to 26.21 s, article p95 from 28.88 s to 24.13 s, and throughput from 36.72 to 51.81 requests/sec. Both runs completed all 1,000 journeys with zero HTTP failures. Both runs exceeded the 500 ms per-endpoint target. The test exercised reads of seeded posts on a local stack.
-
-On December 4, 2026, both distinct-account runs completed all 1,000 journeys with zero HTTP failures. After moving internal auth requests to asynchronous I/O and removing the extra session-details query, feed p95 went from 38.49 s to 30.16 s, article p95 went from 25.18 s to 29.92 s, and throughput went from 39.56 to 37.65 requests/sec. Both runs missed the 500 ms per-endpoint target.
-
-To profile a local run, enable timing on the Feed Service, run the smaller benchmark, then collect the per-request timings.
-
-```powershell
-$env:FEED_PROFILE_REQUESTS = '1'
-docker compose up -d --build --wait gateway
-powershell -NoProfile -ExecutionPolicy Bypass -File .\load-tests\run-local-scale.ps1 -Readers 100 -Label timing
-docker compose logs --since 5m --timestamps feed-service auth-service | Select-String 'FEED_PROFILE|LOOP_PROFILE'
-Remove-Item Env:FEED_PROFILE_REQUESTS
-docker compose up -d --wait gateway
-```
-
-Each profile line covers one feed or article request. It includes the app's response-header time, auth slot wait, auth and social HTTP round trips, database slot wait, connection checkout, and total SQL execution time. A field appears when the request uses that step. Checkout includes dispatch to a worker thread. k6 separately measures the request through the gateway.
-
-When both services have profiling enabled, `auth_upstream_*` fields break down the same auth round trip into Auth Service processing time, time before the validation worker starts, connection checkout, SQL, and JWT verification. Those fields are nested within `auth_service_ms`. The internal response carries the timings back to the Feed Service for logging.
-
-`auth_http_*` fields capture client preparation, waiting before a connection or send event, connection setup or pool wait, and receiving response data. Reused connections have no setup measurement. With both services on the same local Docker host, `auth_before_handler_ms` spans the client sending the request headers to entering Auth middleware when those events occur in that order. `auth_after_handler_ms` spans the response becoming ready in Auth to the Feed client observing the headers. These intervals can include process scheduling delays. `LOOP_PROFILE` logs event-loop delays of at least 25 ms in either service.
-
-For a local concurrency test, the launcher accepts up to 1,000 readers. The run uses one account and starts readers together. Save the summary so you can repeat the same comparison after a change.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\load-tests\run.ps1 -Users 1000 -Duration 15s 2>&1 |
-    Tee-Object -FilePath .\k6-local-1000.txt
-```
-
-For a deployed benchmark, run k6 from a separate machine and set `NEWS_TEST_BASE_URL` to the HTTPS origin of your test deployment. Set `NEWS_TEST_TOKEN_FILE` to a private JSON array of bearer tokens, one valid session per simulated reader. Seed the test accounts with published stories before running `k6 run --vus 1000 --duration 5m ./load-tests/feed.js`. Use the same dataset, load generator, duration, and server sizes for before-and-after runs. Record the feed and article p95, HTTP failures, requests per second, and server utilization. Keep the session file outside the repository.
-
-### Local 1,000-reader experiment
-
-Each run started 1,000 readers together for 15 seconds with one shared test account and 24 seeded stories. The load generator and app shared the laptop. k6 also allowed up to 30 seconds for in-flight iterations after the 15-second load period.
-
-| Configuration | Feed p95 | Article p95 | HTTP failures | Requests/sec |
-| --- | ---: | ---: | ---: | ---: |
-| Baseline | 31.75 s | 3.57 s | 901 / 1,101 | 30.05 |
-| Internal HTTP pooling | 33.75 s | 4.53 s | 894 / 1,112 | 27.99 |
-| Internal HTTP and PostgreSQL pooling | 42.71 s | 29.48 s | 0 / 1,043 | 23.10 |
-
-PostgreSQL refused connections during the HTTP-only run. With both pools active, all recorded HTTP responses succeeded, and k6 interrupted all 1,000 reader iterations when its grace period ended. The workload still missed both latency targets. The article samples represent the readers who advanced far enough to make an article request.
-
 ## API
 
 | Endpoint | Response |
@@ -171,7 +106,7 @@ Open article pages receive live comment and reply updates over an authenticated 
 - Compose runs the Social Service and a private Neo4j database. The Feed Service checks accepted friendships live before returning private posts. If Neo4j cannot confirm access, only owners can read their posts.
 - A publisher can use the schema in `sql/001_feed.sql` to persist the verified post, sources, and owner delivery in one transaction. Fanout can insert additional deliveries with the post's `published_at`. The recipient/post primary key supports idempotent insertion.
 
-PostgreSQL stores owner and comment author names alongside their IDs for attribution. The generation worker writes the owner's delivery and publication event in the same transaction as the post and its sources. The fanout worker projects new posts to current friends, backfills the latest 30 posts in each direction on acceptance, and removes deliveries when a friendship ends. Redis Streams wake the worker, and both event stores are polled for recovery. The original research UI remains available through the root Compose setup.
+PostgreSQL stores owner and comment author names alongside their IDs for attribution. The generation worker writes the owner's delivery and publication event in the same transaction as the post and its sources. The fanout worker projects new posts to current friends, backfills the latest 30 posts in each direction on acceptance, and removes deliveries when a friendship ends. Redis Streams wake the worker, and both event stores are polled for recovery.
 
 ## Friends
 
