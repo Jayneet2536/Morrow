@@ -9,6 +9,11 @@ class Article(TypedDict):
     topic: str
 
 
+class VerifiedItem(TypedDict):
+    markdown: str
+    source_urls: List[str]
+
+
 class AgentState(TypedDict):
     interests: List[str]
     plan: str
@@ -24,6 +29,8 @@ class AgentState(TypedDict):
     draft: str
     verification_score: float
     verification_issues: List[str]
+    verified_items: List[VerifiedItem]
+    allow_partial_verification: bool
     retry_count: int
     final_digest: str
 

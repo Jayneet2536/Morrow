@@ -1,6 +1,5 @@
 import logging
 import re
-from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -23,17 +22,22 @@ _ZERO_WIDTH_CHARS = re.compile(r"[\u200b\u200c\u200d\ufeff]")
 
 def planner_node(state: AgentState) -> Dict[str, Any]:
     """Generate a search plan for the user's interests."""
-    interests = _normalize_interests(state.get("interests", []))
+    return plan_interests(state, _generate_search_plan)
+
+
+def plan_interests(state: AgentState, generate_plan, *, provider_errors=(PipelineError,)) -> Dict[str, Any]:
+    """Use the same prompt, normalization and fallback with a caller's LLM budget."""
+    interests = normalize_interests(state.get("interests", []))
     prompt = _build_prompt(interests)
 
     try:
-        response_text = _generate_search_plan(prompt)
+        response_text = generate_plan(prompt)
         response_text = _sanitize_plan_text(response_text)
         plan = SearchPlan.model_validate_json(response_text)
-    except PipelineError:
+    except provider_errors:
         raise
     except Exception as error:
-        logger.error("Planner API call failed, using fallback plan: %s", error)
+        logger.warning("Planner returned an unusable plan (%s), using fallback", type(error).__name__)
         plan = _fallback_plan(interests)
 
     plan.web_queries = plan.web_queries[:settings.research_max_queries]
@@ -42,14 +46,10 @@ def planner_node(state: AgentState) -> Dict[str, Any]:
 
 
 def _build_prompt(interests: List[str]) -> str:
-    """Load the planner prompt template and inject interests + today's date."""
+    """Build evergreen queries for the supplied interests."""
     template = PROMPT_PATH.read_text(encoding="utf-8")
     interests_text = ", ".join(interests)
-    today_text = date.today().strftime("%B %d, %Y")
-    logger.debug("Building planner prompt for interests=%s today=%s", interests_text, today_text)
-
     prompt = template.replace("{interests}", interests_text)
-    prompt = prompt.replace("{today}", today_text)
     prompt += f"\nGenerate at most {settings.research_max_queries} queries per list."
     return prompt
 
@@ -61,7 +61,7 @@ def _sanitize_plan_text(text: str) -> str:
     return cleaned
 
 
-def _normalize_interests(interests: List[str]) -> List[str]:
+def normalize_interests(interests: List[str]) -> List[str]:
     """Convert raw natural-language input into clean planner interests."""
     normalized_interests = []
 

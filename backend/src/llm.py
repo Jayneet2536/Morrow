@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from threading import Lock
 
 from .config import settings
-from .errors import PipelineError
+from .errors import ModelContentError, PipelineError
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +59,9 @@ class TokenPacer:
 pacer = TokenPacer()
 
 
-def generate_text(prompt: str, *, model: str, stage: str, json_mode: bool = False) -> str:
-    from groq import Groq
+def generate_text(prompt: str, *, model: str, stage: str, json_mode: bool = False,
+                  before_attempt=None) -> str:
+    from groq import APIConnectionError, Groq
 
     if not settings.groq_api_key:
         raise PipelineError("GROQ_API_KEY is missing. Configure it and recreate the backend container.")
@@ -79,17 +80,22 @@ def generate_text(prompt: str, *, model: str, stage: str, json_mode: bool = Fals
     if model.startswith("openai/gpt-oss-"):
         params["reasoning_effort"] = "low"
 
-    # No automatic SDK retries: deterministic auth/model/size errors must stop,
-    # and temporary rate limits get one paced retry here.
+    # Keep retries within the application's token pacing.
     client = Groq(api_key=settings.groq_api_key, max_retries=0, timeout=60)
     try:
         for attempt in range(2):
+            if before_attempt is not None:
+                before_attempt()
             reservation = pacer.reserve(request_tokens)
             try:
                 response = client.chat.completions.create(**params)
             except Exception as error:
                 status = getattr(error, "status_code", None)
                 pacer.complete(reservation, 0 if status in (400, 401, 403, 404, 413, 429) else None)
+                if isinstance(error, APIConnectionError) and attempt == 0:
+                    logger.warning("Groq connection interrupted during %s; retrying once", stage)
+                    time.sleep(2)
+                    continue
                 if status == 429 and attempt == 0:
                     headers = getattr(getattr(error, "response", None), "headers", {})
                     try:
@@ -118,10 +124,10 @@ def generate_text(prompt: str, *, model: str, stage: str, json_mode: bool = Fals
             pacer.complete(reservation, usage.total_tokens if usage is not None else None)
             choice = response.choices[0]
             if choice.finish_reason == "length":
-                raise PipelineError(f"{stage} response was truncated. Increase LLM_OUTPUT_BUDGET or use smaller batches.")
+                raise ModelContentError(f"{stage} response was truncated. Increase LLM_OUTPUT_BUDGET or use smaller batches.")
             text = (choice.message.content or "").strip()
             if not text:
-                raise PipelineError(f"{stage} returned an empty response. Try a larger output budget or another model.")
+                raise ModelContentError(f"{stage} returned an empty response. Try a larger output budget or another model.")
             return text
     finally:
         client.close()

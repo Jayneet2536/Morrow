@@ -1,0 +1,13 @@
+fastapi==0.165.0
+opentelemetry-api==1.45.3
+aiohttp>=3.12,<4
+cryptography>=44
+email-validator>=2.2,<3
+httpx>=0.28,<1
+psycopg[binary,pool]>=3.2,<4
+pydantic>=2.12,<3
+pwdlib[argon2]>=0.2,<1
+PyJWT>=2.10,<3
+redis>=5,<8
+tzdata
+uvicorn>=0.38,<1

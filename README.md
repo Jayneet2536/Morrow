@@ -1,5 +1,30 @@
 # NewsAgent
 
+NewsAgent is a personalized social news app. It turns a reader’s interests into a daily briefing with source links, lets friends see each other’s briefings, and supports live comment threads with nested replies.
+
+The original LangGraph workflow plans searches, researches Tavily articles and eligible YouTube transcripts, writes a digest, and checks its claims against the sources. The social app reuses that workflow in a separate Agent Service. The Planner runs on onboarding or preference edits, and background workers generate and distribute briefings at midnight in each reader’s time zone.
+
+### Quick start
+
+1. Install and start Docker Desktop in Linux container mode, or use Docker Engine with the Compose plugin.
+2. To generate real briefings, create `backend/.env` from [backend/.env.example](backend/.env.example) and set `GROQ_API_KEY` and `TAVILY_API_KEY`. Set `YOUTUBE_API_KEY` to include video research. Keep this file out of Git.
+3. Run these commands from the repository root.
+
+   ```bash
+   cd news-feed-system
+   docker compose up -d --build --wait
+   ```
+
+4. Open [registration](http://localhost:8080/register), create an account, and copy the verification code from [Mailpit](http://localhost:8025). Finish onboarding to queue your first briefing.
+
+The startup command builds the React frontend and Python services, starts Nginx, PostgreSQL, Neo4j, Redis, Mailpit, and the workers, and applies the database migrations. Docker handles the frontend and Python dependencies. The stack can start without provider keys for local registration, social features, and the [sample feed API](news-feed-system/README.md#run-locally-with-sample-data). New briefings require provider credentials. Run `docker compose down` from `news-feed-system/` to stop the stack and keep the PostgreSQL and Neo4j volumes.
+
+See the [social app guide](news-feed-system/README.md) for Google sign-in, real SMTP email, and local troubleshooting. The [k6 instructions and benchmark results](news-feed-system/README.md#load-test-the-local-feed) cover feed and article reads under simulated load.
+
+## Original news digest
+
+The sections below document the standalone digest UI and API run by the root `docker-compose.yml`.
+
 NewsAgent turns a plain-text query into a Markdown news digest using a four-stage LangGraph workflow. It searches news articles through Tavily and news videos through YouTube Data API v3, retrieves article text and video transcripts, drafts summaries with source links, and checks claims against the collected evidence.
 
 The FastAPI backend streams workflow events and the final result to a vanilla HTML/CSS/JavaScript frontend using Server-Sent Events (SSE). Docker Compose runs the frontend and backend together, with Nginx serving the UI and proxying API requests through one origin. Completed feeds are saved in SQLite with their UTC storage time.
@@ -232,6 +257,7 @@ The test suite mocks external services, so it does not require live API calls.
 
 ```text
 NewsAgent/
+|-- news-feed-system/    # Social app, service containers, database migrations, and load tests
 |-- docker-compose.yml
 |-- backend/
 |   |-- .env.example

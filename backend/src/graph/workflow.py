@@ -24,30 +24,30 @@ def should_continue(state: AgentState) -> Literal["rewrite", "end"]:
     return "end"
 
 
-workflow = StateGraph(AgentState)
+def compile_workflow(*, legacy: bool):
+    workflow = StateGraph(AgentState)
+    workflow.add_node("researcher_node", researcher_node)
+    workflow.add_node("writer_node", writer_node)
+    workflow.add_node("verifier_node", verifier_node)
+    if legacy:
+        workflow.add_node("planner_node", planner_node)
+        workflow.add_node("persist_feed_node", persist_feed_node)
+        workflow.set_entry_point("planner_node")
+        workflow.add_edge("planner_node", "researcher_node")
+        workflow.add_edge("persist_feed_node", END)
+    else:
+        workflow.set_entry_point("researcher_node")
+    workflow.add_edge("researcher_node", "writer_node")
+    workflow.add_edge("writer_node", "verifier_node")
+    workflow.add_conditional_edges(
+        "verifier_node", should_continue,
+        {"rewrite": "writer_node", "end": "persist_feed_node" if legacy else END},
+    )
+    return workflow.compile()
 
-workflow.add_node("planner_node", planner_node)
-workflow.add_node("researcher_node", researcher_node)
-workflow.add_node("writer_node", writer_node)
-workflow.add_node("verifier_node", verifier_node)
-workflow.add_node("persist_feed_node", persist_feed_node)
 
-workflow.set_entry_point("planner_node")
-
-workflow.add_edge("planner_node", "researcher_node")
-workflow.add_edge("researcher_node", "writer_node")
-workflow.add_edge("writer_node", "verifier_node")
-workflow.add_conditional_edges(
-    "verifier_node",
-    should_continue,
-    {
-        "rewrite": "writer_node",
-        "end": "persist_feed_node",
-    },
-)
-workflow.add_edge("persist_feed_node", END)
-
-app = workflow.compile()
+app = compile_workflow(legacy=True)
+daily_workflow = compile_workflow(legacy=False)
 
 
 def build_workflow() -> Callable:

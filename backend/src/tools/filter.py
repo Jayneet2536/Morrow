@@ -116,7 +116,7 @@ class RelevanceFilter:
         return [
             keyword
             for keyword in re.findall(r"[a-zA-Z0-9]+", text.lower())
-            if len(keyword) > 2
+            if len(keyword) > 2 or keyword in {"ai", "ml", "eu", "uk", "us", "ev", "5g", "vr", "ar"}
         ]
 
     def _parse_score(self, text: str) -> Optional[float]:

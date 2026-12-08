@@ -19,14 +19,18 @@ class TranscriptSession(requests.Session):
 
 
 class YouTubeFetcher:
-    def __init__(self, api_key: str | None = None, transcript_client=None) -> None:
+    def __init__(self, api_key: str | None = None, transcript_client=None, *,
+                 http_get=None, on_search_error=None) -> None:
         self.api_key = api_key or settings.youtube_api_key
         self.transcript_client = transcript_client
+        self.http_get = http_get or requests.get
+        self.on_search_error = on_search_error
         self.seen_video_ids: set[str] = set()
 
     def fetch(
         self, query: str, topic: str, window_start: datetime,
-        window_end: datetime, max_results: int = 3,
+        window_end: datetime, max_results: int = 3, *,
+        durations: tuple[str, ...] = ("medium", "long"), exact_window: bool = False,
     ) -> list[NewsSource]:
         if not self.api_key:
             logger.warning("Skipping YouTube research: YOUTUBE_API_KEY is missing.")
@@ -44,18 +48,19 @@ class YouTubeFetcher:
         transcript_failures = 0
         logger.info("YouTube search query=%r window=%s..%s", query, window_start.isoformat(), window_end.isoformat())
         # Search both duration categories so interviews and long briefings qualify.
-        for duration in ("medium", "long"):
+        for duration in durations:
             try:
-                response = requests.get(
+                response = self.http_get(
                     "https://www.googleapis.com/youtube/v3/search",
                     params={
-                        "key": self.api_key, "part": "snippet", "q": query,
+                        "part": "snippet", "q": query,
                         "type": "video", "order": "date", "maxResults": max_results,
                         "publishedAfter": window_start.isoformat().replace("+00:00", "Z"),
                         "publishedBefore": window_end.isoformat().replace("+00:00", "Z"),
                         "videoDuration": duration,
                     },
-                    timeout=15,
+                    headers={"X-Goog-Api-Key": self.api_key},
+                    allow_redirects=False, timeout=15,
                 )
                 response.raise_for_status()
                 candidates = response.json().get("items", [])
@@ -72,6 +77,10 @@ class YouTubeFetcher:
                     pass
                 logger.warning("YouTube search failed query=%r duration=%s status=%s reason=%s",
                                query, duration, status, reason)
+                if self.on_search_error is not None:
+                    self.on_search_error(status, reason)
+                    if status in (401, 403, 429):
+                        break
                 continue
 
             for candidate in candidates:
@@ -82,7 +91,8 @@ class YouTubeFetcher:
                 try:
                     snippet = candidate["snippet"]
                     published_at = parse_timestamp(snippet.get("publishedAt"))
-                    if published_at is None or not in_window(published_at, window_start, window_end):
+                    if (published_at is None or not in_window(published_at, window_start, window_end)
+                            or (exact_window and published_at == window_end)):
                         logger.info("YouTube video skipped for missing/out-of-window timestamp: %s", video_id)
                         continue
                     transcript = self.transcript_client.fetch(video_id)

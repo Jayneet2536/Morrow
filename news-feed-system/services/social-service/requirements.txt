@@ -1,0 +1,5 @@
+fastapi>=0.124,<1
+httpx>=0.28,<1
+neo4j>=5.26,<7
+redis>=5,<8
+uvicorn>=0.38,<1

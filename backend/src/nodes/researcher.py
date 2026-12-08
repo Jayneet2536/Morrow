@@ -4,6 +4,7 @@ import re
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from typing import Any, Dict, List
 from urllib.parse import urlparse, urlsplit, urlunsplit
 from urllib.parse import parse_qsl, urlencode
@@ -21,6 +22,19 @@ logger = logging.getLogger(__name__)
 
 
 def researcher_node(state: AgentState) -> Dict[str, Any]:
+    if state.get("window_start") and state.get("window_end"):
+        start = parse_timestamp(state["window_start"])
+        end = parse_timestamp(state["window_end"])
+        if start is None or end is None or start >= end:
+            raise ValueError("Invalid research window")
+        article_search = partial(_fetch_articles, exact_window=True)
+        return collect_research(state, start, end, article_search, _fetch_videos, exact_window=True)
+    end = datetime.now(timezone.utc)
+    return collect_research(state, end - timedelta(hours=24), end, _fetch_articles, _fetch_videos)
+
+
+def collect_research(state, start, end, fetch_articles, fetch_videos, *, exact_window=False):
+    """Collect, normalize, rank and deduplicate evidence for either workflow."""
     interests = state.get("interests", [])
     plan = SearchPlan.model_validate({
         "web_queries": state.get("web_queries") or [f"{topic} news" for topic in interests] or ["general news"],
@@ -28,19 +42,17 @@ def researcher_node(state: AgentState) -> Dict[str, Any]:
     })
     plan.web_queries = plan.web_queries[:settings.research_max_queries]
     plan.youtube_queries = plan.youtube_queries[:settings.research_max_queries]
-    end = datetime.now(timezone.utc)
-    start = end - timedelta(hours=24)
     collected = []
     with ThreadPoolExecutor(max_workers=2) as pool:
         jobs = [
-            pool.submit(_fetch_articles, plan.web_queries, interests, start, end),
-            pool.submit(_fetch_videos, plan.youtube_queries, interests, start, end),
+            pool.submit(fetch_articles, plan.web_queries, interests, start, end),
+            pool.submit(fetch_videos, plan.youtube_queries, interests, start, end),
         ]
         for job in jobs:
             try:
                 collected.extend(job.result())
-            except Exception:
-                logger.exception("Research provider failed; retaining other provider's results.")
+            except Exception as error:
+                logger.warning("Research provider failed (%s)", type(error).__name__)
 
     sources = []
     seen = set()
@@ -51,6 +63,8 @@ def researcher_node(state: AgentState) -> Dict[str, Any]:
             source = NewsSource.model_validate(item)
         except ValueError:
             logger.warning("Skipping invalid research source.")
+            continue
+        if exact_window and (source.published_at is None or not start <= source.published_at < end):
             continue
         if not in_window(source.published_at, start, end):
             continue
@@ -96,7 +110,7 @@ def researcher_node(state: AgentState) -> Dict[str, Any]:
             "window_start": start.isoformat(), "window_end": end.isoformat()}
 
 
-def _fetch_articles(queries, interests, start, end) -> list[NewsSource]:
+def _fetch_articles(queries, interests, start, end, *, exact_window=False) -> list[NewsSource]:
     search = TavilySearch(api_key=settings.tavily_api_key)
     fetcher = ArticleFetcher()
     sources = []
@@ -104,7 +118,7 @@ def _fetch_articles(queries, interests, start, end) -> list[NewsSource]:
     for query in queries:
         try:
             results = search.search(query, max_results=3, days=1, topic="news",
-                                    window_start=start, window_end=end)
+                                    window_start=start, window_end=end, include_article_evidence=exact_window)
         except Exception:
             logger.exception("Tavily query failed: %r", query)
             continue
@@ -117,7 +131,7 @@ def _fetch_articles(queries, interests, start, end) -> list[NewsSource]:
             if not in_window(published_at, start, end):
                 continue
             try:
-                content = fetcher.fetch(url)
+                content = result.get("raw_content") or fetcher.fetch(url)
                 if not content:
                     continue
                 sources.append(NewsSource(

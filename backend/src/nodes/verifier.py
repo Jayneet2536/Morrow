@@ -1,14 +1,14 @@
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..config import settings
-from ..errors import PipelineError
+from ..errors import ModelContentError, PipelineError
 from ..evidence import evidence_batches, format_evidence
-from ..graph.state import AgentState
+from ..graph.state import AgentState, VerifiedItem
 from ..llm import generate_text
 
 logger = logging.getLogger(__name__)
@@ -46,29 +46,34 @@ def verifier_node(state: AgentState) -> Dict[str, Any]:
     batches = state.get("draft_batches") or [{"draft": draft, "sources": originals}]
     scores = []
     issues = []
-    for batch_index, batch in enumerate(batches, 1):
+    allow_partial = state.get("allow_partial_verification", False)
+    earlier_items = state.get("verified_items", []) if allow_partial else []
+    verified_items: dict[tuple[str, ...], VerifiedItem] = {
+        tuple(item["source_urls"]): item for item in earlier_items
+    }
+    for batch in batches:
         evidence = batch["sources"]
         known_urls = {str(source["url"]) for source in evidence}
         for item in _digest_items(batch["draft"]):
             cited = set(_LINK.findall(item))
-            if not cited or not cited <= known_urls:
+            valid_citations = bool(cited) and cited <= known_urls
+            if not valid_citations:
                 scores.append(0.0)
                 issues.append("Missing or unknown supporting source link in: " + item[:200])
             related = [source for source in evidence if str(source["url"]) in cited] or evidence
-            if not related:
-                raise PipelineError("No original source evidence is available for verification.")
-            build_prompt = lambda context: _build_prompt(item, context)
-            chunks = evidence_batches(related, build_prompt, settings.llm_input_budget, item)
-            if len(chunks) > 1:
-                raise PipelineError("A digest item cites too much evidence for one verification request. Use shorter items.")
-            logger.info("Verifier batch=%s item_sources=%s", batch_index, len(chunks[0]))
             try:
-                score, item_issues = _parse_verification_response(
-                    _generate_verification(build_prompt(format_evidence(chunks[0]))))
-            except ValidationError as error:
-                raise PipelineError("Verifier returned invalid JSON or an invalid score. Try again.") from error
-            scores.append(score)
-            issues.extend(item_issues)
+                result = verify_item(item, related, _generate_verification)
+            except ModelContentError:
+                if not allow_partial:
+                    raise
+                scores.append(0.0)
+                issues.append("The verifier could not evaluate an item. Use a shorter, directly supported summary.")
+                continue
+            scores.append(result.score)
+            issues.extend(result.issues)
+            if valid_citations and result.score >= settings.verification_threshold:
+                source_urls = sorted(cited)
+                verified_items[tuple(source_urls)] = {"markdown": item, "source_urls": source_urls}
     if not scores:
         raise PipelineError("The writer produced no verifiable news items.")
     score = min(scores)
@@ -76,7 +81,7 @@ def verifier_node(state: AgentState) -> Dict[str, Any]:
     logger.info("Verification score=%s threshold=%s attempt=%s issues=%s",
                 score, settings.verification_threshold, retry_count, len(issues))
     return {"verification_score": score, "verification_issues": list(dict.fromkeys(issues)),
-            "retry_count": retry_count}
+            "verified_items": list(verified_items.values()), "retry_count": retry_count}
 
 
 def _format_sources(articles: List[Dict[str, Any]]) -> str:
@@ -92,6 +97,16 @@ def _generate_verification(prompt: str) -> str:
     return generate_text(prompt, model=settings.verifier_model, stage="Verifier", json_mode=True)
 
 
-def _parse_verification_response(response_text: str) -> Tuple[float, List[str]]:
-    result = VerificationResult.model_validate_json(response_text)
-    return result.score, result.issues
+def verify_item(item: str, sources: list[dict], generate) -> VerificationResult:
+    if not sources:
+        raise PipelineError("No original source evidence is available for verification.")
+    def prompt(context):
+        return _build_prompt(item, context)
+    chunks = evidence_batches(sources, prompt, settings.llm_input_budget, item)
+    if len(chunks) > 1:
+        raise PipelineError("A digest item cites too much evidence for one verification request. Use shorter items.")
+    logger.info("Verifier item_sources=%s", len(chunks[0]))
+    try:
+        return VerificationResult.model_validate_json(generate(prompt(format_evidence(chunks[0]))))
+    except ValidationError as error:
+        raise ModelContentError("Verifier returned invalid JSON or an invalid score. Try again.") from error

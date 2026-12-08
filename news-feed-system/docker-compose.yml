@@ -1,0 +1,222 @@
+x-database-env: &database-env
+  PGHOST: postgres
+  PGDATABASE: news_feed
+  PGUSER: news_feed
+  PGPASSWORD: ${POSTGRES_PASSWORD:-news_feed_local}
+x-agent-env: &agent-env
+  AGENT_SERVICE_URL: http://agent-service:8000
+  AGENT_INTERNAL_TOKEN: ${AGENT_INTERNAL_TOKEN:-}
+x-social-env: &social-env
+  SOCIAL_SERVICE_URL: ${SOCIAL_SERVICE_URL:-http://social-service:8000}
+  SOCIAL_SERVICE_TOKEN: ${SOCIAL_SERVICE_TOKEN:-newsagent-local-social-rpc}
+x-worker: &worker
+  image: news-feed-system-accounts:local
+  pull_policy: never
+  init: true
+  restart: unless-stopped
+  depends_on:
+    auth-service:
+      condition: service_started
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: news_feed
+      POSTGRES_USER: news_feed
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-news_feed_local}
+    volumes:
+      - feed_data:/var/lib/postgresql/data
+      - ./sql/001_feed.sql:/docker-entrypoint-initdb.d/001_feed.sql:ro
+      - ./sql/demo.sql:/demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    image: postgres:17
+    environment: *database-env
+    volumes:
+      - ./sql/002_accounts_and_generation.sql:/migration.sql:ro
+      - ./sql/003_profiles.sql:/profiles.sql:ro
+      - ./sql/004_generated_headlines.sql:/generated-headlines.sql:ro
+      - ./sql/005_social_fanout.sql:/social-fanout.sql:ro
+      - ./sql/006_comment_threads.sql:/comment-threads.sql:ro
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/migration.sql", "-f", "/profiles.sql", "-f", "/generated-headlines.sql", "-f", "/social-fanout.sql", "-f", "/comment-threads.sql"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  neo4j:
+    image: neo4j:5.26-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-newsagent_neo4j_local}
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    volumes:
+      - social_data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          cypher-shell -a bolt://localhost:7687 -u neo4j -p "$${NEO4J_AUTH#*/}" 'RETURN 1' >/dev/null
+      interval: 10s
+      timeout: 8s
+      start_period: 25s
+      retries: 12
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  auth-service:
+    image: news-feed-system-accounts:local
+    build: .
+    command: ["uvicorn", "accounts.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      <<: [*database-env, *agent-env, *social-env]
+      REDIS_URL: redis://redis:6379/0
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:${FEED_PORT:-8080}}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
+      FEED_PROFILE_REQUESTS: ${FEED_PROFILE_REQUESTS:-0}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-newsagent@example.com}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [default, agent-rpc]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  agent-service:
+    build: ../backend
+    command: ["uvicorn", "src.api.agent:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - path: ../backend/.env
+        required: false
+    environment:
+      AGENT_INTERNAL_TOKEN: ${AGENT_INTERNAL_TOKEN:-}
+    networks: [agent-rpc, agent-egress]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  social-service:
+    build:
+      context: .
+      dockerfile: services/social-service/Dockerfile
+    environment:
+      <<: *social-env
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-newsagent_neo4j_local}
+      AUTH_SERVICE_URL: http://auth-service:8000
+      AUTH_SESSION_URL: http://auth-service:8000/internal/auth/session
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:${FEED_PORT:-8080}}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  scheduler:
+    <<: *worker
+    command: ["python", "-m", "accounts.scheduler"]
+    environment:
+      <<: *database-env
+      REDIS_URL: redis://redis:6379/0
+
+  generation-worker:
+    <<: *worker
+    command: ["python", "-m", "feed_service.generation"]
+    environment:
+      <<: [*database-env, *agent-env]
+      REDIS_URL: redis://redis:6379/0
+    networks: [default, agent-rpc]
+
+  fanout-worker:
+    <<: *worker
+    command: ["python", "-m", "fanout_worker.main"]
+    environment:
+      <<: [*database-env, *social-env]
+      REDIS_URL: redis://redis:6379/0
+
+  feed-service:
+    build: .
+    environment:
+      <<: [*database-env, *social-env]
+      AUTH_SESSION_URL: ${AUTH_SESSION_URL:-http://auth-service:8000/internal/auth/session}
+      FEED_AUTH_CONCURRENCY: ${FEED_AUTH_CONCURRENCY:-16}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:${FEED_PORT:-8080}}
+      REDIS_URL: redis://redis:6379/0
+      FEED_DEMO_TOKEN: ${FEED_DEMO_TOKEN:-}
+      FEED_PROFILE_REQUESTS: ${FEED_PROFILE_REQUESTS:-0}
+      FEED_DEMO_USER_ID: ${FEED_DEMO_USER_ID:-00000000-0000-4000-8000-000000000001}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build: ./frontend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  gateway:
+    image: nginx:alpine
+    ports:
+      - "127.0.0.1:${FEED_PORT:-8080}:80"
+    volumes:
+      - ./infrastructure/nginx/gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      feed-service:
+        condition: service_healthy
+        restart: true
+      auth-service:
+        condition: service_healthy
+        restart: true
+      frontend:
+        condition: service_healthy
+        restart: true
+
+networks:
+  default: {}
+  agent-rpc:
+    internal: true
+  agent-egress: {}
+
+volumes:
+  feed_data:
+  social_data:

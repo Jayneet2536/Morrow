@@ -6,12 +6,29 @@ from typing import Any, Dict, List
 
 from ..config import settings
 from ..errors import PipelineError
-from ..evidence import evidence_batches, format_evidence
+from ..evidence import clip_bytes, evidence_batches, format_evidence
 from ..graph.state import AgentState
 from ..llm import generate_text
 
 logger = logging.getLogger(__name__)
 PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "writer.txt"
+STORY_PROMPT = PROMPT_PATH.with_name("story_writer.txt")
+
+
+def draft_batches(sources, prompt, generate, query):
+    batches = evidence_batches(sources, prompt, settings.llm_input_budget, query)
+    for index, batch in enumerate(batches, 1):
+        logger.info("Writer batch %s/%s sources=%s", index, len(batches), len(batch))
+        yield {"draft": generate(prompt(format_evidence(batch))), "sources": batch}
+
+
+def write_story(sources: list[dict], feedback: str, generate):
+    """Write one independently verifiable story from one event's strongest evidence."""
+    template = STORY_PROMPT.read_text(encoding="utf-8")
+    def prompt(evidence):
+        instruction = "Address the verifier's feedback: " + clip_bytes(feedback, 450) if feedback else ""
+        return template.replace("{feedback}", instruction).replace("{articles}", evidence)
+    return next(draft_batches(sources, prompt, generate, sources[0]["title"]))
 
 
 def writer_node(state: AgentState) -> Dict[str, Any]:
@@ -27,13 +44,7 @@ def writer_node(state: AgentState) -> Dict[str, Any]:
             prompt += "\nCorrect these verification issues:\n" + feedback
         return prompt
 
-    batches = evidence_batches(sources, build_prompt, settings.llm_input_budget,
-                               " ".join(state.get("interests", [])))
-    drafts = []
-    for index, batch in enumerate(batches, 1):
-        logger.info("Writer batch %s/%s sources=%s", index, len(batches), len(batch))
-        draft = _generate_digest(build_prompt(format_evidence(batch)))
-        drafts.append({"draft": draft, "sources": batch})
+    drafts = list(draft_batches(sources, build_prompt, _generate_digest, " ".join(state.get("interests", []))))
     sections = defaultdict(list)
     for batch in drafts:
         topic = ""

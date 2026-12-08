@@ -43,6 +43,7 @@ coverage/
 
 # Logs and OS files
 *.log
+/news-feed-system/k6-*.txt
 .DS_Store
 Thumbs.db
 Desktop.ini

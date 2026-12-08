@@ -1,0 +1,15 @@
+**
+!requirements.txt
+!feed_service/
+!feed_service/**
+!accounts/
+!accounts/**
+!shared/
+!shared/**
+!services/
+!services/social-service/
+!services/social-service/**
+!workers/
+!workers/fanout/
+!workers/fanout/**
+**/__pycache__/
