@@ -83,7 +83,7 @@ export function Credentials({ registration = false }: { registration?: boolean }
     <div className="divider"><span>or</span></div>
     <a className="button secondary w-full" href="/api/v1/auth/google"><span className="google-mark" aria-hidden>G</span> Continue with Google</a>
     <Status error>{params.get('google') === 'unavailable' && 'Google sign-in is currently unavailable.'}</Status>
-    <p className="auth-links">{registration ? <>Already have an account? <Link to="/login">Sign in</Link></> : <>New to NewsAgent? <Link to="/register">Create an account</Link></>}</p>
+    <p className="auth-links">{registration ? <>Already have an account? <Link to="/login">Sign in</Link></> : <>New to Morrow? <Link to="/register">Create an account</Link></>}</p>
     {!registration && <Link className="verify-link" to="/verify-email">Verify your email</Link>}
   </AccountFrame>;
 }

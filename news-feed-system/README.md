@@ -1,4 +1,4 @@
-# NewsAgent Social News App
+# Morrow Social News App
 
 Docker Compose starts the React frontend, Nginx gateway, FastAPI auth, social, feed and agent services, scheduler, generation and fanout workers, PostgreSQL, Neo4j, Redis, and Mailpit. PostgreSQL and Neo4j use named volumes. Compose initializes the schema and applies migrations on startup.
 
@@ -40,7 +40,7 @@ If another image times out, pull the image named in the error. If pulls keep tim
 
 Create a Google OAuth **Web application** client with the authorized redirect URI `http://localhost:8080/api/v1/auth/google/callback`. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in this folder's `.env` and rerun Compose. For another hostname or port, set `PUBLIC_ORIGIN` and register the matching callback. Use an HTTPS origin when deploying publicly. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect)
 
-Google uses authorization code flow with PKCE, state, and a verified ID token. Both methods create a NewsAgent session. To use Google on an existing password account, sign in with the password first and choose **Link Google account** in Settings. The verified email addresses must match.
+Google uses authorization code flow with PKCE, state, and a verified ID token. Both methods create a Morrow session. To use Google on an existing password account, sign in with the password first and choose **Link Google account** in Settings. The verified email addresses must match.
 
 ### Account API
 
@@ -89,7 +89,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\load-tests\run.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\load-tests\run.ps1 -Users 10 -Duration 30s
 ```
 
-The launcher prompts for your NewsAgent credentials and runs k6 in Docker. Start with one simulated reader, then try ten. The summary shows requests per second, failures, and response times for feed and article reads. While it runs, use `docker compose stats` in a second terminal to watch CPU and memory.
+The launcher prompts for your Morrow credentials and runs k6 in Docker. Start with one simulated reader, then try ten. The summary shows requests per second, failures, and response times for feed and article reads. While it runs, use `docker compose stats` in a second terminal to watch CPU and memory.
 
 To benchmark locally before deployment, run the distinct-account test from `news-feed-system`.
 

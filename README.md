@@ -1,288 +1,122 @@
-# NewsAgent
+# Morrow
 
-NewsAgent is a personalized social news app. It turns a reader’s interests into a daily briefing with source links, lets friends see each other’s briefings, and supports live comment threads with nested replies.
+Morrow turns a reader's interests into a daily news briefing with source links. Readers can follow their own topics, see briefings shared by accepted friends, and discuss stories in live comment threads.
 
-The original LangGraph workflow plans searches, researches Tavily articles and eligible YouTube transcripts, writes a digest, and checks its claims against the sources. The social app reuses that workflow in a separate Agent Service. The Planner runs on onboarding or preference edits, and background workers generate and distribute briefings at midnight in each reader’s time zone.
+![Morrow sign-in screen from the running React app](docs/newsagent-preview.png)
 
-![NewsAgent sign-in screen from the running React app](docs/newsagent-preview.png)
+## Features
 
-- **Application:** React and FastAPI serve each reader’s own briefings and those shared by accepted friends. PostgreSQL stores posts and comments, Neo4j stores friendships, and Redis caches frequently read feeds and articles.
-- **Performance:** A local k6 burst with 1,000 simulated readers reduced feed-to-article p95 from 53.24 s to 37.76 s after a change to the internal auth client. All readers completed, and both runs missed the endpoint latency target. [Benchmark details](news-feed-system/README.md#load-test-the-local-feed)
+- **Personalized briefings.** Describe the news you want to follow in plain language. The app queues a first briefing after onboarding, then generates a new one at midnight in your time zone. Older briefings remain in the home feed.
+- **Shared feeds.** Find people by username and send friend requests. Once accepted, each reader can see the other's briefings, with the owner shown on each card.
+- **Article details and discussions.** Open a briefing to read the digest and follow its original sources. Owners and current friends can comment and reply to any depth. Comments update live through server-sent events.
+- **Accounts and settings.** Register with a username and verify your email, or sign in through Google when configured. Update your interests and time zone in Settings.
 
-### Quick start
+## Run locally
 
-1. Install and start Docker Desktop in Linux container mode, or use Docker Engine with the Compose plugin.
-2. To generate real briefings, create `backend/.env` from [backend/.env.example](backend/.env.example) and set `GROQ_API_KEY` and `TAVILY_API_KEY`. Set `YOUTUBE_API_KEY` to include video research. Keep this file out of Git.
-3. Run these commands from the repository root.
+Docker Compose starts the React frontend, Nginx gateway, FastAPI services, background workers, PostgreSQL, Neo4j, Redis, and Mailpit. It also applies the database migrations. You need Docker Desktop in Linux container mode or Docker Engine with the Compose plugin, plus internet access for the first build.
 
-   ```bash
-   cd news-feed-system
-   docker compose up -d --build --wait
-   ```
+### 1. Configure generation keys
 
-4. Open [registration](http://localhost:8080/register), create an account, and copy the verification code from [Mailpit](http://localhost:8025). Finish onboarding to queue your first briefing.
-
-The startup command builds the React frontend and Python services, starts Nginx, PostgreSQL, Neo4j, Redis, Mailpit, and the workers, and applies the database migrations. Docker handles the frontend and Python dependencies. The stack can start without provider keys for local registration, social features, and the [sample feed API](news-feed-system/README.md#run-locally-with-sample-data). New briefings require provider credentials. Run `docker compose down` from `news-feed-system/` to stop the stack and keep the PostgreSQL and Neo4j volumes.
-
-See the [social app guide](news-feed-system/README.md) for Google sign-in, real SMTP email, [Docker download troubleshooting](news-feed-system/README.md#docker-download-timeout), and k6 instructions.
-
-## Original news digest
-
-The sections below document the standalone digest UI and API run by the root `docker-compose.yml`.
-
-NewsAgent turns a plain-text query into a Markdown news digest using a four-stage LangGraph workflow. It searches news articles through Tavily and news videos through YouTube Data API v3, retrieves article text and video transcripts, drafts summaries with source links, and checks claims against the collected evidence.
-
-The FastAPI backend streams workflow events and the final result to a vanilla HTML/CSS/JavaScript frontend using Server-Sent Events (SSE). Docker Compose runs the frontend and backend together, with Nginx serving the UI and proxying API requests through one origin. Completed feeds are saved in SQLite with their UTC storage time.
-
-## How it works
-
-1. **Planner:** Converts the user's interests into separate, Pydantic-validated `web_queries` and `youtube_queries`. Publication windows are applied by fetchers rather than added to search text.
-2. **Researcher:** Runs article and YouTube collection concurrently. Articles supply extracted page text; videos supply transcripts. Both become a shared `NewsSource` model containing the title, URL, source type, content, topic, publication time, and available publisher/thumbnail metadata. The researcher filters relevance, removes duplicate URLs and identical substantial content, and limits the final source set.
-3. **Writer:** Selects relevant passages and writes the digest in bounded evidence batches, retaining supporting article and video links. Full source content remains available in research state and storage.
-4. **Verifier:** Checks individual digest items against their cited evidence and returns a score and issues. Low scores trigger a bounded rewrite loop. Provider errors stop the run rather than becoming a digest or a factual score of zero.
-
-A final persistence node saves the completed digest, sources, search plan, interests, verification result, research window, and storage timestamp. A feed that exhausts its rewrite attempts can still be saved with a low score and its issues; the score is not a guarantee of accuracy.
-
-### Source window and YouTube behavior
-
-- Both fetchers share a rolling 24-hour UTC window. Tavily uses a one-day news search, and reliable publication timestamps are checked against the exact window. Articles without reliable timestamps remain eligible and have `published_at: null`.
-- YouTube searches use publication boundaries and both `medium` and `long` duration categories. Only videos with usable transcripts become research sources; descriptions are metadata, not substitute evidence.
-- The current transcript fetcher requests English captions. Videos with only other-language captions can be skipped with `NoTranscriptFound`. Disabled captions, blocked requests, and other transcript failures do not stop article research. See the [transcript library documentation](https://github.com/jdepoix/youtube-transcript-api#retrieve-the-available-transcripts).
-- Workflow events and keepalive heartbeats are streamed over SSE. The completed digest arrives in the final event; individual generated tokens are not streamed to the browser.
-
-## Run the frontend and backend with Docker
-
-### 1. Prerequisites
-
-- Docker Engine with Docker Compose, or Docker Desktop running Linux containers on Windows.
-- A Groq API key for planning, writing, and verification.
-- A Tavily API key for article search.
-- A Google API key with **YouTube Data API v3** enabled for video search. Without it, video research is skipped and article research can continue.
-
-The frontend is static HTML/CSS/JavaScript; it does not require Node.js or `npm install`.
-
-### 2. Configure the backend
-
-Run commands from the repository root, the directory containing `docker-compose.yml`.
-
-Copy the example configuration if you do not already have `backend/.env`:
-
-```powershell
-# Windows PowerShell
-Copy-Item backend/.env.example backend/.env
-```
-
-```bash
-# Linux / WSL / macOS
-cp backend/.env.example backend/.env
-```
-
-Keep an existing `.env` rather than replacing its keys. Set these values in **`backend/.env`**, not a root-level `.env`:
+To generate briefings, copy [`backend/.env.example`](backend/.env.example) to `backend/.env` and fill in the values below. Preserve your existing keys if that file already exists. This file goes in `backend/`, even though the Compose command runs from `news-feed-system/`.
 
 ```dotenv
 GROQ_API_KEY=your_groq_key
 TAVILY_API_KEY=your_tavily_key
-YOUTUBE_API_KEY=your_youtube_key
-
-GROQ_MODEL=openai/gpt-oss-120b
-GROQ_TPM_LIMIT=8000
-LLM_INPUT_BUDGET=5000
-LLM_OUTPUT_BUDGET=1200
-RESEARCH_MAX_QUERIES=6
-RESEARCH_MAX_SOURCES=12
-DATABASE_PATH=data/newsagent.sqlite3
+YOUTUBE_API_KEY=your_youtube_data_api_key
 ```
 
-To obtain the YouTube key, create or select a project in [Google Cloud Console](https://console.cloud.google.com/), enable **YouTube Data API v3** in **APIs & Services → Library**, and choose **Credentials → Create credentials → API key**. Public video search uses an API key; this backend does not require an OAuth sign-in flow. [Google's setup guide](https://developers.google.com/youtube/data/guides/authentication)
+Groq powers the language-model calls and Tavily supplies article results. YouTube Data API v3 is optional and adds video research when usable transcripts are available. Compose passes these keys only to the Agent Service. Keep the environment file out of Git.
 
-Keep API keys out of version control. Use the supplied `.env.example` to share configuration names without credentials.
+You can skip this step to try email registration and [read a sample feed and article over the API](news-feed-system/README.md#run-locally-with-sample-data).
 
-### 3. Build and start
+### 2. Start the stack
+
+Run from the repository root.
 
 ```bash
-docker compose up --build -d
+cd news-feed-system
+docker compose up -d --build --wait
+```
+
+| Open | Purpose |
+| --- | --- |
+| [Morrow](http://localhost:8080/register) | Create an account or sign in. |
+| [Mailpit](http://localhost:8025) | Copy the local six-digit verification code. |
+| [Feed API docs](http://localhost:8080/docs) | Explore feed, article, and comment endpoints. |
+
+After verification, enter your interests and choose a time zone to queue your first briefing. To try the social flow, create a second account in a private browser window, send a friend request from Settings, and accept it in the other account. Open the same shared briefing in both windows to see comments update.
+
+Google sign-in and real email delivery are optional for local setup. Configure them in `news-feed-system/.env`. The [service guide](news-feed-system/README.md#local-setup) covers the SMTP settings and [Google callback URL](news-feed-system/README.md#google-sign-in).
+
+### 3. Check or stop the stack
+
+Run these commands from `news-feed-system/`.
+
+```bash
 docker compose ps
+docker compose logs --tail=100 auth-service agent-service scheduler generation-worker fanout-worker
+docker compose down
 ```
 
-If a local backend is already using port `8000`, stop it first. The frontend also needs port `80` available.
+The migration container exits with code `0` after applying the schema. `docker compose down` keeps the PostgreSQL and Neo4j volumes. After changing environment variables, use the startup command again to apply them.
 
-| Service | Address |
-| --- | --- |
-| Frontend | http://localhost |
-| Interactive API documentation | http://localhost:8000/docs |
-| Backend health | http://localhost:8000/api/health |
+If Docker reports a TLS handshake timeout while downloading an image, pull the image named in the error and retry the build. [Example recovery command](news-feed-system/README.md#docker-download-timeout)
 
-Open the frontend through Nginx at `http://localhost`. Its `/api/` requests are proxied to the backend, including SSE requests with buffering disabled. Compose sets `FRONTEND_ORIGIN=http://localhost` for the backend.
-
-Enter a query such as `Nvidia announcements and Indian technology industry news`. Requests can take several minutes while sources are retrieved, evidence batches are processed, and token allowances reset.
-
-### 4. Logs, updates, and shutdown
-
-```bash
-# Follow backend logs
-docker compose logs -f backend
-
-# Rebuild after source-code or dependency changes
-docker compose up --build -d
-
-# Reload backend/.env after changing keys or settings
-docker compose up -d --force-recreate backend
-
-# Stop services while retaining their containers
-docker compose stop
-```
-
-Environment changes require container recreation; `docker compose restart` alone does not apply new environment values. [Docker documentation](https://docs.docker.com/reference/cli/docker/compose/restart/)
-
-`docker compose down` removes the containers and network. Read the storage section before removing or recreating a backend that contains saved feeds.
-
-## Feed storage
-
-SQLite is built in; no separate database server is required. The database is created on the first completed run at:
-
-- **Local backend:** `backend/data/newsagent.sqlite3` when started from `backend/`.
-- **Docker backend:** `/app/data/newsagent.sqlite3` inside the container.
-
-The `news_feeds` table stores the Markdown digest, full collected sources, interests, plan, verification score/issues, window boundaries, and an ISO 8601 UTC `stored_at` timestamp. API results include `feed_id` and `stored_at`. Generation or verification API failures do not save a completed feed.
-
-**The checked-in Compose file does not mount a database volume.** Restarting the same container retains its database, but replacing or removing that container can lose it. Back up existing feeds before rebuilding or adding a new volume.
-
-For a persistent database, create an optional `compose.storage.yml` beside `docker-compose.yml`:
-
-```yaml
-services:
-  backend:
-    volumes:
-      - newsagent-data:/app/data
-
-volumes:
-  newsagent-data:
-```
-
-For a fresh volume, build the backend and give its non-root application user write access before starting both services:
-
-```bash
-docker compose -f docker-compose.yml -f compose.storage.yml build backend
-docker compose -f docker-compose.yml -f compose.storage.yml run --rm --no-deps --user root backend sh -c "mkdir -p /app/data && chown appuser:appgroup /app/data"
-docker compose -f docker-compose.yml -f compose.storage.yml up --build -d
-```
-
-Use both `-f` arguments for subsequent Compose commands when using this optional file. A new volume does not automatically import a database from an older container. Named volumes survive `docker compose down`; `down -v` deletes them.
-
-## Run only the backend locally
-
-Use **Python 3.12**, matching the project metadata and Docker image. From `backend/`:
-
-```powershell
-# Windows PowerShell; create venv only if it does not already exist
-py -3.12 -m venv venv
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-.\venv\Scripts\python.exe run.py
-```
-
-```bash
-# Linux / WSL / macOS; use a Linux venv rather than the Windows venv in WSL
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python run.py
-```
-
-The backend loads `backend/.env` and starts on port `8000` with development reload enabled. Visit http://localhost:8000/docs to try it without the frontend. This command starts only the API; use Docker Compose for the supplied frontend and Nginx proxy.
-
-## Configuration
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `GROQ_MODEL` | `openai/gpt-oss-120b` | Shared model for the three LLM agents. |
-| `PLANNER_MODEL`, `WRITER_MODEL`, `VERIFIER_MODEL` | Shared model | Optional per-agent overrides. Legacy `MODEL_NAME` does not select these agents. |
-| `GROQ_TPM_LIMIT` | `8000` | Token-per-minute allowance allocated to this backend process. Match your account limits. |
-| `LLM_INPUT_BUDGET` | `5000` | Conservative UTF-8 byte bound for input tokens, including prompt overhead. |
-| `LLM_OUTPUT_BUDGET` | `1200` | Maximum generated tokens per request, including reasoning tokens. |
-| `RESEARCH_MAX_QUERIES` | `6` | Maximum queries in each web/video list. |
-| `RESEARCH_MAX_SOURCES` | `12` | Maximum final sources, selected across topics and source types. |
-| `VERIFICATION_THRESHOLD` | `80` | Score below which another writing attempt is requested. |
-| `MAX_RETRIES` | `2` | Existing attempt cap: normally at most two Writer/Verifier passes. |
-| `DATABASE_PATH` | `data/newsagent.sqlite3` | SQLite file path relative to the backend working directory. |
-| `FRONTEND_ORIGIN` | Unset locally; `http://localhost` in Compose | Allowed browser origin. |
-
-Input and output budgets plus 256 safety tokens must fit `GROQ_TPM_LIMIT`. Requests share a process-wide sliding-minute token budget. Waiting for that budget is expected; increasing it without a matching account allowance can cause provider errors. Multiple backend workers or replicas need coordinated rate limiting.
-
-See [backend/CONFIGURATION.md](backend/CONFIGURATION.md) for additional behavior and settings.
-
-## API
-
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /api/health` | Server liveness; returns `{"status":"ok"}`. Does not validate external API keys. |
-| `POST /api/research` | Runs research and returns the completed JSON result. |
-| `GET /api/research/stream?q=...` | Streams workflow events, heartbeats, and a final `done` or `error` event. |
-
-Example request body for `POST /api/research`:
-
-```json
-{"query": "Nvidia announcements and Indian technology industry news"}
-```
-
-Results include interests, a JSON-encoded `plan` string, topic sections, `digest_markdown`, verification, statistics, `feed_id`, and `stored_at`. Section items expose `source_type` (`article` or `youtube`) and available publication, publisher, and thumbnail metadata without the full source text. For compatibility, the `sections[].articles` field and `stats.articles_fetched` count include both source types.
-
-Expected provider/generation failures return HTTP `502` for REST or an `error` event for SSE. An SSE connection can start with HTTP `200` and later report a pipeline error; that status alone does not establish research success.
-
-## Troubleshooting
-
-| Symptom | Check |
-| --- | --- |
-| Groq `401` | Correct `GROQ_API_KEY` in `backend/.env` and recreate the backend container. |
-| Groq `404 model_not_found` | Choose a model available to your account using `GROQ_MODEL` or a role override. |
-| Groq `413` or repeated `429` | Match token budgets to your account limits; reduce request size or wait for quota reset. Retrying an unchanged oversized prompt is insufficient. |
-| `Waiting ... for the Groq token budget` | Normal pacing. Follow the logs while the request remains connected. |
-| No YouTube sources | Look for `configured=`, candidate counts, accepted transcripts, and skip reasons. Check API enablement/quota and the English-caption requirement. Strict 24-hour/duration filters can return no candidates. |
-| Article `403`, empty text, or a paywall | That source may be skipped; other collected sources can still be used. |
-| Docker `failed to xattr ... .test-tmp-newsagent` | Confirm `backend/.dockerignore` excludes temporary test directories and remove only obsolete test artifacts whose permissions you control. |
-| WSL `/usr/bin/docker: Input/output error` | Save WSL work, quit Docker Desktop, run `wsl --shutdown` from Windows PowerShell, then reopen Docker Desktop. |
-
-## Tests
-
-From `backend/`, after installing requirements:
-
-```powershell
-# Windows: keep temporary test files outside the Docker build context
-$env:PYTHONDONTWRITEBYTECODE = "1"
-$testTemp = Join-Path $env:TEMP ("newsagent-tests-" + [guid]::NewGuid().ToString("N"))
-.\venv\Scripts\python.exe -m pytest tests -q -p no:cacheprovider --basetemp $testTemp
-```
-
-```bash
-# Linux / WSL / macOS
-PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests -q -p no:cacheprovider --basetemp "$(mktemp -d)/pytest"
-```
-
-The test suite mocks external services, so it does not require live API calls.
-
-## Repository structure
+## Architecture
 
 ```text
-NewsAgent/
-|-- news-feed-system/    # Social app, service containers, database migrations, and load tests
-|-- docker-compose.yml
-|-- backend/
-|   |-- .env.example
-|   |-- CONFIGURATION.md
-|   |-- Dockerfile
-|   |-- requirements.txt
-|   |-- run.py
-|   |-- src/
-|   |   |-- api/          # REST responses and SSE events
-|   |   |-- graph/        # LangGraph state and workflow
-|   |   |-- nodes/        # Planner, Researcher, Writer, Verifier
-|   |   |-- tools/        # Tavily, article extraction, YouTube transcripts
-|   |   |-- prompts/
-|   |   |-- models.py    # Shared search plan and source schemas
-|   |   |-- evidence.py  # Passage selection and batching
-|   |   |-- llm.py       # Groq requests and token pacing
-|   |   `-- database.py  # Timestamped feed persistence
-|   `-- tests/
-`-- frontend/
-    |-- Dockerfile
-    |-- index.html
-    `-- nginx/default.conf
+React + TypeScript → Nginx → FastAPI services
+                              ├─ Auth → PostgreSQL
+                              ├─ Social → Neo4j
+                              └─ Feed → PostgreSQL + Redis
+
+Onboarding / settings → Agent Service Planner → saved search plan
+Onboarding / scheduler → generation job → generation worker → Agent Service
+Verified briefing → PostgreSQL → fanout worker → owner and friend feed deliveries
 ```
+
+| Component | Responsibility |
+| --- | --- |
+| Auth service | Email verification, password and Google sign-in, sessions, profiles, preferences, and saved search plans. Passwords use Argon2id, and browser sessions use HttpOnly cookies. |
+| Social service | Username lookup and friend request operations. Neo4j stores accepted friendships. |
+| Feed service | Cursor-paginated feeds, article details, source links, and comment threads. The service checks ownership or current friendship before serving private content, including cached articles. |
+| PostgreSQL | Durable storage for accounts, search plans, generation jobs, articles, comments, and feed deliveries. |
+| Redis | Caches recent feed IDs and article content, signals background work, and carries live comment notifications. Feed reads can fall back to PostgreSQL when the cache is unavailable. |
+| Background workers | The scheduler queues due jobs, the generation worker runs the agents, and the fanout worker creates feed deliveries for the owner and accepted friends. |
+
+### How the agents build a briefing
+
+1. **Planner.** On onboarding or when interests change, convert the reader's description into structured Tavily and YouTube queries and save the plan. Onboarding queues the first briefing. A revised plan takes effect at the next scheduled run.
+2. **Researcher.** Reuse the saved plan to collect web articles and eligible YouTube transcripts. The first run looks back 24 hours. Later runs cover the previous calendar day in the reader's time zone.
+3. **Writer.** Turn the research into a digest with citations to the underlying sources.
+4. **Verifier.** Check claims against the cited evidence and request a rewrite when the digest fails its checks. Only content that passes verification is eligible for publication.
+
+Generation jobs are stored in PostgreSQL, and the generation worker records progress and publishes the verified briefing. The fanout worker adds a reference to that post to each recipient's feed. Previously published briefings remain readable if a new generation job fails.
+
+## Local performance experiment
+
+A k6 burst test started **1,000 distinct simulated readers** together. Each reader loaded a seeded feed and opened an article. Both runs used prewarmed Redis and the same 16-slot internal auth limit.
+
+| Metric | HTTPX | aiohttp |
+| --- | ---: | ---: |
+| Feed-to-article p95 | 53.24 s | 37.76 s |
+| Feed request p95 | 29.63 s | 26.21 s |
+| Article request p95 | 28.88 s | 24.13 s |
+| HTTP requests per second | 36.72 | 51.81 |
+| Completed reader journeys | 1,000 | 1,000 |
+| HTTP failures | 0 | 0 |
+
+Changing the internal auth HTTP client from HTTPX to aiohttp reduced end-to-end p95 by **29% in this local comparison**. Both runs missed the 500 ms per-endpoint latency target. The benchmark measures reads of existing posts on a local stack. [Reproduction steps and profiling notes](news-feed-system/README.md#load-test-the-local-feed)
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| [`news-feed-system/frontend/`](news-feed-system/frontend/) | React pages, API client, friends UI, and live comments. |
+| [`news-feed-system/accounts/`](news-feed-system/accounts/) | Auth, preferences, saved plans, and scheduler. |
+| [`news-feed-system/services/social-service/`](news-feed-system/services/social-service/) | Social API and Neo4j queries. |
+| [`news-feed-system/feed_service/`](news-feed-system/feed_service/) | Feed API, generation worker, and read cache. |
+| [`news-feed-system/workers/fanout/`](news-feed-system/workers/fanout/) | Feed delivery worker. |
+| [`backend/src/`](backend/src/) | LangGraph workflow, provider integrations, and internal Agent Service. |
+| [`news-feed-system/sql/`](news-feed-system/sql/) | PostgreSQL schema, migrations, and sample data. |
+| [`news-feed-system/load-tests/`](news-feed-system/load-tests/) | k6 scenarios and temporary benchmark fixtures. |

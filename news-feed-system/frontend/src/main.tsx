@@ -64,7 +64,7 @@ function AppShell({ session }: { session: Session }) {
 function Protected() {
   const location = useLocation();
   const session = useQuery({ queryKey: ['session'], queryFn: ({ signal }) => api<Session>('auth/session', { signal }), staleTime: 30_000 });
-  if (session.isPending) return <main className="page"><Loading>Opening NewsAgent…</Loading></main>;
+  if (session.isPending) return <main className="page"><Loading>Opening Morrow…</Loading></main>;
   if (session.isError) {
     if (session.error instanceof ApiError && session.error.status === 401) return <Navigate to="/login" replace />;
     return <main className="page"><Retry message={errorMessage(session.error)} retry={() => void session.refetch()} /></main>;
@@ -88,7 +88,7 @@ function App() {
       <Route path="/news/:postId" element={<Article />} />
       <Route path="/settings" element={<SettingsPage />} />
     </Route>
-    <Route path="*" element={<AccountFrame title="Page unavailable"><Link className="button secondary" to="/">Return to NewsAgent</Link></AccountFrame>} />
+    <Route path="*" element={<AccountFrame title="Page unavailable"><Link className="button secondary" to="/">Return to Morrow</Link></AccountFrame>} />
   </Routes>;
 }
 

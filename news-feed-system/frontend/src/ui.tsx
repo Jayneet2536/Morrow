@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 export function Brand() {
-  return <Link to="/" className="brand"><span className="brand-icon"><Newspaper size={19} aria-hidden /></span><span>News<span className="brand-accent">Agent</span></span></Link>;
+  return <Link to="/" className="brand"><span className="brand-icon"><Newspaper size={19} aria-hidden /></span><span>Morrow</span></Link>;
 }
 
 export function Avatar({ name, url, large = false }: { name: string; url?: string | null; large?: boolean }) {

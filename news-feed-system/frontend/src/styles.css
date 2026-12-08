@@ -28,7 +28,6 @@ button:disabled { opacity: .63; cursor: wait; }
 img { max-width: 100%; }
 .brand { display: inline-flex; align-items: center; gap: .65rem; color: var(--text); font-size: 1.22rem; font-weight: 820; letter-spacing: -.045em; white-space: nowrap; }
 .brand-icon { width: 2.15rem; height: 2.15rem; border-radius: .55rem; display: grid; place-items: center; color: #1d1a12; background: var(--accent); }
-.brand-accent { color: var(--accent); }
 .button { border: 1px solid transparent; min-height: 2.8rem; border-radius: .56rem; display: inline-flex; justify-content: center; align-items: center; gap: .5rem; padding: .64rem 1rem; font-size: .92rem; font-weight: 760; text-align: center; }
 .primary { background: var(--accent); color: #201b12; }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
