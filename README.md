@@ -64,37 +64,7 @@ If Docker reports a TLS handshake timeout while downloading an image, pull the i
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    Browser["React + TypeScript"] -->|"API requests and live comments"| Gateway["Nginx gateway"]
-
-    subgraph Stack["Morrow · Docker Compose"]
-        Gateway --> Auth["Auth Service"]
-        Gateway --> Social["Social Service"]
-        Gateway --> Feed["Feed Service"]
-
-        Auth -->|"Accounts, plans, and first job"| Postgres[("PostgreSQL")]
-        Social -->|"Friendships and requests"| Neo4j[("Neo4j")]
-        Feed -->|"Validate session"| Auth
-        Feed -->|"Check friendship"| Social
-        Feed -->|"Posts, deliveries, and comments"| Postgres
-        Feed <-->|"Feed cache and comment notifications"| Redis[("Redis")]
-
-        Auth -->|"Plan on onboarding or interest change"| Agent["Agent Service · LangGraph"]
-        Scheduler["Midnight scheduler"] -->|"Save daily job"| Postgres
-        Auth -.->|"Signal first job"| Redis
-        Scheduler -.->|"Signal daily job"| Redis
-        Redis -.->|"Wake generation worker"| Generation["Generation worker"]
-        Generation <-->|"Claim jobs and publish briefings"| Postgres
-        Generation -->|"Run daily workflow with saved plan"| Agent
-        Postgres -->|"Publication outbox"| Fanout["Fanout worker"]
-        Fanout -->|"Read friends and relationship changes"| Social
-        Fanout -->|"Write feed deliveries"| Postgres
-        Fanout -->|"Refresh feed caches"| Redis
-    end
-
-    Agent --> Providers["Groq · Tavily · YouTube"]
-```
+![Morrow system architecture diagram](Morrow.svg)
 
 | Component | Responsibility |
 | --- | --- |

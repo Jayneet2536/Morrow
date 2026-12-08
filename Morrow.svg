@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2020" height="1240" viewBox="0 0 2020 1240" font-family="Inter, Arial, sans-serif">
+<title>Morrow system architecture</title><desc>Four numbered flows in a Docker Compose deployment. Repeated nodes represent the same services and stores.</desc>
+<defs><marker id="sync" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#44657d"/></marker><marker id="async" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#16847d"/></marker></defs>
+<rect x="0" y="0" width="2020" height="1240" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="35" y="55" font-size="43" font-weight="750" fill="#142f43" text-anchor="start">Morrow</text>
+<text x="37" y="81" font-size="19" font-weight="400" fill="#587184" text-anchor="start">System architecture</text>
+<path d="M 1280 52 L 1340 52" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="1354" y="58" font-size="17" font-weight="500" fill="#23384a" text-anchor="start">Synchronous call</text>
+<path d="M 1575 52 L 1635 52" fill="none" stroke="#16847d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#async)"/>
+<text x="1649" y="58" font-size="17" font-weight="500" fill="#23384a" text-anchor="start">Asynchronous signal</text>
+<rect x="245" y="105" width="1510" height="1085" rx="18" fill="#f8fafc" stroke="#5e9db5" stroke-width="2" stroke-dasharray="9 7"/>
+<rect x="267" y="91" width="196" height="30" rx="5" fill="#fff" stroke="none" stroke-width="1.5"/>
+<text x="278" y="112" font-size="19" font-weight="700" fill="#28617d" text-anchor="start">Docker Compose</text>
+<path d="M267 405 H1733" stroke="#dce5eb" stroke-width="1.5"/>
+<path d="M267 770 H1733" stroke="#dce5eb" stroke-width="1.5"/>
+<path d="M267 970 H1733" stroke="#dce5eb" stroke-width="1.5"/>
+<circle cx="278" cy="143" r="14" fill="#236a8e"/>
+<text x="278" y="148" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<text x="303" y="149" font-size="21" font-weight="700" fill="#203e54" text-anchor="start">Read and authorize</text>
+<circle cx="278" cy="435" r="14" fill="#236a8e"/>
+<text x="278" y="440" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<text x="303" y="441" font-size="21" font-weight="700" fill="#203e54" text-anchor="start">Plan and generate</text>
+<circle cx="278" cy="800" r="14" fill="#236a8e"/>
+<text x="278" y="805" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<text x="303" y="806" font-size="21" font-weight="700" fill="#203e54" text-anchor="start">Publish and distribute</text>
+<circle cx="278" cy="1000" r="14" fill="#236a8e"/>
+<text x="278" y="1005" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<text x="303" y="1006" font-size="21" font-weight="700" fill="#203e54" text-anchor="start">Update comments live</text>
+<path d="M 210 276 L 310 276" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<path d="M 470 276 L 650 276" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="560" y="263" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">API requests</text>
+<path d="M 470 256 L 510 256 L 510 211 L 1030 211" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<path d="M 470 296 L 510 296 L 510 348 L 1030 348" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<path d="M 850 259 L 920 259 L 920 232 L 1030 232" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="973" y="250" font-size="13" font-weight="500" fill="#38566c" text-anchor="middle">Check session</text>
+<path d="M 850 292 L 920 292 L 920 326 L 1030 326" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="978" y="310" font-size="13" font-weight="500" fill="#38566c" text-anchor="middle">Check friendship</text>
+<path d="M 1230 211 L 1390 211" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<path d="M 1230 348 L 1390 348" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<path d="M 850 276 L 1390 276" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="1138" y="265" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">Read feed cache</text>
+<rect x="25" y="230" width="185" height="92" rx="10" fill="#ffffff" stroke="#9cabc0" stroke-width="1.6"/>
+<text x="117.5" y="272.0" font-size="20" font-weight="700" fill="#334b65" text-anchor="middle">Browser client</text>
+<text x="117.5" y="293.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="middle">React + TypeScript</text>
+<rect x="310" y="245" width="160" height="62" rx="10" fill="#ffffff" stroke="#6e98b4" stroke-width="1.6"/>
+<text x="390.0" y="282.0" font-size="20" font-weight="700" fill="#235b80" text-anchor="middle">Nginx</text>
+<rect x="650" y="244" width="200" height="64" rx="10" fill="#ffffff" stroke="#6e98b4" stroke-width="1.6"/>
+<text x="750.0" y="282.0" font-size="20" font-weight="700" fill="#235b80" text-anchor="middle">FastAPI Feed</text>
+<rect x="1030" y="177" width="200" height="68" rx="10" fill="#ffffff" stroke="#6e98b4" stroke-width="1.6"/>
+<text x="1130.0" y="217.0" font-size="20" font-weight="700" fill="#235b80" text-anchor="middle">FastAPI Auth</text>
+<rect x="1030" y="314" width="200" height="68" rx="10" fill="#ffffff" stroke="#6e98b4" stroke-width="1.6"/>
+<text x="1130.0" y="354.0" font-size="20" font-weight="700" fill="#235b80" text-anchor="middle">FastAPI Social</text>
+<rect x="1390" y="173" width="330" height="75" rx="10" fill="#edf4fb" stroke="#8caac1" stroke-width="1.6"/>
+<path d="M 1407 203.5 V 220.5 C 1407 226.5 1431 226.5 1431 220.5 V 203.5" fill="none" stroke="#315b7a" stroke-width="1.7"/><ellipse cx="1419" cy="203.5" rx="12" ry="5" fill="#edf4fb" stroke="#315b7a" stroke-width="1.7"/><path d="M 1407 212.5 C 1407 218.5 1431 218.5 1431 212.5" fill="none" stroke="#315b7a" stroke-width="1.4"/>
+<text x="1441" y="206.5" font-size="20" font-weight="700" fill="#315b7a" text-anchor="start">PostgreSQL</text>
+<text x="1441" y="227.5" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Accounts, sessions, preferences</text>
+<rect x="1390" y="253" width="330" height="49" rx="10" fill="#eaf7f6" stroke="#75b6af" stroke-width="1.6"/>
+<path d="M 1407 270.5 V 287.5 C 1407 293.5 1431 293.5 1431 287.5 V 270.5" fill="none" stroke="#176e69" stroke-width="1.7"/><ellipse cx="1419" cy="270.5" rx="12" ry="5" fill="#eaf7f6" stroke="#176e69" stroke-width="1.7"/><path d="M 1407 279.5 C 1407 285.5 1431 285.5 1431 279.5" fill="none" stroke="#176e69" stroke-width="1.4"/>
+<text x="1441" y="273.5" font-size="20" font-weight="700" fill="#176e69" text-anchor="start">Redis</text>
+<text x="1441" y="294.5" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Feed cache</text>
+<rect x="1390" y="311" width="330" height="75" rx="10" fill="#edf4fb" stroke="#8caac1" stroke-width="1.6"/>
+<path d="M 1407 341.5 V 358.5 C 1407 364.5 1431 364.5 1431 358.5 V 341.5" fill="none" stroke="#315b7a" stroke-width="1.7"/><ellipse cx="1419" cy="341.5" rx="12" ry="5" fill="#edf4fb" stroke="#315b7a" stroke-width="1.7"/><path d="M 1407 350.5 C 1407 356.5 1431 356.5 1431 350.5" fill="none" stroke="#315b7a" stroke-width="1.4"/>
+<text x="1441" y="344.5" font-size="20" font-weight="700" fill="#315b7a" text-anchor="start">Neo4j</text>
+<text x="1441" y="365.5" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Requests, accepted friendships</text>
+<text x="650" y="397" font-size="16" font-weight="600" fill="#245a76" text-anchor="start">Both checks are required for posts and comments, even on cache hits.</text>
+<path d="M 395 500 L 395 465 L 1660 465 L 1660 477" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="900" y="459" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">Onboarding / interest change: call Planner</text>
+<path d="M 480 530 L 665 530" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="572" y="518" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">Save plan</text>
+<path d="M 480 553 L 540 553 L 540 607 L 600 607" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 480 674 L 540 674 L 540 607" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="540" cy="607" r="4" fill="#44657d"/>
+<text x="490" y="580" font-size="14" font-weight="500" fill="#38566c" text-anchor="end">Onboarding only</text>
+<text x="490" y="597" font-size="14" font-weight="500" fill="#38566c" text-anchor="end">Queue first job</text>
+<text x="510" y="666" font-size="13" font-weight="500" fill="#38566c" text-anchor="middle">Daily job</text>
+<path d="M 600 607 L 620 607 L 620 553 L 665 553" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="640" y="590" font-size="14" font-weight="500" fill="#38566c" text-anchor="start">Store job</text>
+<path d="M 600 607 L 620 607 L 620 680 L 665 680" fill="none" stroke="#16847d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#async)"/>
+<text x="630" y="643" font-size="14" font-weight="500" fill="#38566c" text-anchor="start">Signal</text>
+<path d="M 895 680 L 1000 680" fill="none" stroke="#16847d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#async)"/>
+<text x="947" y="669" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">Wake</text>
+<path d="M 1000 650 L 955 650 L 955 544 L 895 544" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="968" y="589" font-size="14" font-weight="500" fill="#38566c" text-anchor="start">Read job /</text>
+<text x="968" y="606" font-size="14" font-weight="500" fill="#38566c" text-anchor="start">saved plan</text>
+<path d="M 1190 680 L 1260 680" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="1224" y="667" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">Run</text>
+<path d="M 1720 590 L 1790 590" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="1758" y="576" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">APIs</text>
+<rect x="300" y="500" width="180" height="65" rx="10" fill="#ffffff" stroke="#6e98b4" stroke-width="1.6"/>
+<text x="390.0" y="538.5" font-size="20" font-weight="700" fill="#235b80" text-anchor="middle">FastAPI Auth</text>
+<rect x="300" y="640" width="180" height="69" rx="10" fill="#eef8f2" stroke="#79a994" stroke-width="1.6"/>
+<text x="390.0" y="670.5" font-size="20" font-weight="700" fill="#286749" text-anchor="middle">Scheduler</text>
+<text x="390.0" y="691.5" font-size="15" font-weight="400" fill="#4b6072" text-anchor="middle">Midnight, reader TZ</text>
+<rect x="665" y="497" width="230" height="75" rx="10" fill="#edf4fb" stroke="#8caac1" stroke-width="1.6"/>
+<path d="M 682 527.5 V 544.5 C 682 550.5 706 550.5 706 544.5 V 527.5" fill="none" stroke="#315b7a" stroke-width="1.7"/><ellipse cx="694" cy="527.5" rx="12" ry="5" fill="#edf4fb" stroke="#315b7a" stroke-width="1.7"/><path d="M 682 536.5 C 682 542.5 706 542.5 706 536.5" fill="none" stroke="#315b7a" stroke-width="1.4"/>
+<text x="716" y="530.5" font-size="20" font-weight="700" fill="#315b7a" text-anchor="start">PostgreSQL</text>
+<text x="716" y="551.5" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Plans and jobs</text>
+<rect x="665" y="645" width="230" height="70" rx="10" fill="#eaf7f6" stroke="#75b6af" stroke-width="1.6"/>
+<path d="M 682 673.0 V 690.0 C 682 696.0 706 696.0 706 690.0 V 673.0" fill="none" stroke="#176e69" stroke-width="1.7"/><ellipse cx="694" cy="673.0" rx="12" ry="5" fill="#eaf7f6" stroke="#176e69" stroke-width="1.7"/><path d="M 682 682.0 C 682 688.0 706 688.0 706 682.0" fill="none" stroke="#176e69" stroke-width="1.4"/>
+<text x="716" y="676.0" font-size="20" font-weight="700" fill="#176e69" text-anchor="start">Redis</text>
+<text x="716" y="697.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Streams</text>
+<rect x="1000" y="645" width="190" height="70" rx="10" fill="#eef8f2" stroke="#79a994" stroke-width="1.6"/>
+<text x="1095.0" y="686.0" font-size="18" font-weight="700" fill="#286749" text-anchor="middle">Generation worker</text>
+<rect x="1260" y="477" width="460" height="256" rx="13" fill="#f3f3fc" stroke="#a5a5d3" stroke-width="1.8"/>
+<text x="1278" y="503" font-size="20" font-weight="700" fill="#514c85" text-anchor="start">LangGraph Agent Service</text>
+<text x="1278" y="523" font-size="14" font-weight="400" fill="#65648b" text-anchor="start">Internal</text>
+<rect x="1400" y="535" width="180" height="50" rx="10" fill="#f2f2fb" stroke="#a5a5d3" stroke-width="1.6"/>
+<text x="1490.0" y="566.0" font-size="20" font-weight="700" fill="#514c85" text-anchor="middle">Planner</text>
+<path d="M 1660 477 L 1660 560 L 1580 560" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<rect x="1275" y="625" width="130" height="45" rx="10" fill="#f2f2fb" stroke="#a5a5d3" stroke-width="1.6"/>
+<text x="1340.0" y="653.5" font-size="20" font-weight="700" fill="#514c85" text-anchor="middle">Researcher</text>
+<rect x="1430" y="625" width="110" height="45" rx="10" fill="#f2f2fb" stroke="#a5a5d3" stroke-width="1.6"/>
+<text x="1485.0" y="653.5" font-size="20" font-weight="700" fill="#514c85" text-anchor="middle">Writer</text>
+<rect x="1565" y="625" width="140" height="45" rx="10" fill="#f2f2fb" stroke="#a5a5d3" stroke-width="1.6"/>
+<text x="1635.0" y="653.5" font-size="20" font-weight="700" fill="#514c85" text-anchor="middle">Verifier</text>
+<path d="M 1405 647 L 1430 647" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<path d="M 1540 647 L 1565 647" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<path d="M 1635 670 L 1635 708 L 1485 708 L 1485 670" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="1560" y="701" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">Rewrite</text>
+<path d="M 1260 680 L 1268 680 L 1268 647 L 1275 647" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<rect x="1790" y="528" width="200" height="124" rx="10" fill="#ffffff" stroke="#9cabc0" stroke-width="1.6"/>
+<text x="1890.0" y="576.0" font-size="18" font-weight="700" fill="#334b65" text-anchor="middle">External providers</text>
+<text x="1890.0" y="597.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="middle">Groq  /  Tavily</text>
+<text x="1890.0" y="618.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="middle">YouTube</text>
+<path d="M 485 860 L 620 860" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="553" y="838" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">Save briefing</text>
+<text x="553" y="854" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">sources + event</text>
+<path d="M 1005 860 L 850 860" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="928" y="838" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">Read outbox</text>
+<text x="928" y="854" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">Write deliveries</text>
+<path d="M 1205 844 L 1250 844 L 1250 838 L 1390 838" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="1320" y="826" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">Accepted friends</text>
+<path d="M 1205 876 L 1250 876 L 1250 923 L 1390 923" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="1320" y="911" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">Refresh cache</text>
+<rect x="300" y="825" width="185" height="70" rx="10" fill="#eef8f2" stroke="#79a994" stroke-width="1.6"/>
+<text x="392.5" y="866.0" font-size="18" font-weight="700" fill="#286749" text-anchor="middle">Generation worker</text>
+<rect x="620" y="817" width="230" height="86" rx="10" fill="#edf4fb" stroke="#8caac1" stroke-width="1.6"/>
+<path d="M 637 853.0 V 870.0 C 637 876.0 661 876.0 661 870.0 V 853.0" fill="none" stroke="#315b7a" stroke-width="1.7"/><ellipse cx="649" cy="853.0" rx="12" ry="5" fill="#edf4fb" stroke="#315b7a" stroke-width="1.7"/><path d="M 637 862.0 C 637 868.0 661 868.0 661 862.0" fill="none" stroke="#315b7a" stroke-width="1.4"/>
+<text x="671" y="846.0" font-size="20" font-weight="700" fill="#315b7a" text-anchor="start">PostgreSQL</text>
+<text x="671" y="867.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Publication outbox,</text>
+<text x="671" y="888.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">briefings, feed deliveries</text>
+<rect x="1005" y="825" width="200" height="70" rx="10" fill="#eef8f2" stroke="#79a994" stroke-width="1.6"/>
+<text x="1105.0" y="866.0" font-size="20" font-weight="700" fill="#286749" text-anchor="middle">Fanout worker</text>
+<rect x="1390" y="808" width="330" height="60" rx="10" fill="#ffffff" stroke="#6e98b4" stroke-width="1.6"/>
+<text x="1555.0" y="844.0" font-size="20" font-weight="700" fill="#235b80" text-anchor="middle">FastAPI Social</text>
+<rect x="1390" y="893" width="330" height="60" rx="10" fill="#eaf7f6" stroke="#75b6af" stroke-width="1.6"/>
+<path d="M 1407 916.0 V 933.0 C 1407 939.0 1431 939.0 1431 933.0 V 916.0" fill="none" stroke="#176e69" stroke-width="1.7"/><ellipse cx="1419" cy="916.0" rx="12" ry="5" fill="#eaf7f6" stroke="#176e69" stroke-width="1.7"/><path d="M 1407 925.0 C 1407 931.0 1431 931.0 1431 925.0" fill="none" stroke="#176e69" stroke-width="1.4"/>
+<text x="1441" y="919.0" font-size="20" font-weight="700" fill="#176e69" text-anchor="start">Redis</text>
+<text x="1441" y="940.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Feed cache</text>
+<text x="620" y="938" font-size="16" font-weight="600" fill="#245a76" text-anchor="start">Feed deliveries reference the original post.</text>
+<path d="M 650 1065 L 470 1065" fill="none" stroke="#16847d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#async)"/>
+<text x="560" y="1053" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">SSE updates</text>
+<path d="M 310 1065 L 115 1065 L 115 322" fill="none" stroke="#16847d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#async)"/>
+<text x="126" y="1039" font-size="14" font-weight="500" fill="#38566c" text-anchor="start">SSE to browser</text>
+<path d="M 850 1065 L 1040 1065" fill="none" stroke="#44657d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sync)"/>
+<text x="945" y="1041" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">Store comments</text>
+<text x="945" y="1057" font-size="14" font-weight="500" fill="#38566c" text-anchor="middle">and replies</text>
+<path d="M 850 1090 L 900 1090 L 900 1150 L 1450 1150 L 1450 1090" fill="none" stroke="#16847d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-start="url(#async)" marker-end="url(#async)"/>
+<text x="1175" y="1140" font-size="15" font-weight="500" fill="#38566c" text-anchor="middle">Publish / subscribe to comment changes</text>
+<rect x="310" y="1035" width="160" height="60" rx="10" fill="#ffffff" stroke="#6e98b4" stroke-width="1.6"/>
+<text x="390.0" y="1071.0" font-size="20" font-weight="700" fill="#235b80" text-anchor="middle">Nginx</text>
+<rect x="650" y="1035" width="200" height="60" rx="10" fill="#ffffff" stroke="#6e98b4" stroke-width="1.6"/>
+<text x="750.0" y="1071.0" font-size="20" font-weight="700" fill="#235b80" text-anchor="middle">FastAPI Feed</text>
+<rect x="1040" y="1031" width="250" height="68" rx="10" fill="#edf4fb" stroke="#8caac1" stroke-width="1.6"/>
+<path d="M 1057 1058.0 V 1075.0 C 1057 1081.0 1081 1081.0 1081 1075.0 V 1058.0" fill="none" stroke="#315b7a" stroke-width="1.7"/><ellipse cx="1069" cy="1058.0" rx="12" ry="5" fill="#edf4fb" stroke="#315b7a" stroke-width="1.7"/><path d="M 1057 1067.0 C 1057 1073.0 1081 1073.0 1081 1067.0" fill="none" stroke="#315b7a" stroke-width="1.4"/>
+<text x="1091" y="1061.0" font-size="20" font-weight="700" fill="#315b7a" text-anchor="start">PostgreSQL</text>
+<text x="1091" y="1082.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Comments, replies</text>
+<rect x="1390" y="1031" width="330" height="68" rx="10" fill="#eaf7f6" stroke="#75b6af" stroke-width="1.6"/>
+<path d="M 1407 1058.0 V 1075.0 C 1407 1081.0 1431 1081.0 1431 1075.0 V 1058.0" fill="none" stroke="#176e69" stroke-width="1.7"/><ellipse cx="1419" cy="1058.0" rx="12" ry="5" fill="#eaf7f6" stroke="#176e69" stroke-width="1.7"/><path d="M 1407 1067.0 C 1407 1073.0 1431 1073.0 1431 1067.0" fill="none" stroke="#176e69" stroke-width="1.4"/>
+<text x="1441" y="1061.0" font-size="20" font-weight="700" fill="#176e69" text-anchor="start">Redis</text>
+<text x="1441" y="1082.0" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Pub/Sub</text>
+<text x="25" y="1126" font-size="17" font-weight="700" fill="#315b7a" text-anchor="start">Storage</text>
+<text x="25" y="1150" font-size="15" font-weight="600" fill="#315b7a" text-anchor="start">PostgreSQL / Neo4j</text>
+<text x="25" y="1168" font-size="15" font-weight="400" fill="#4b6072" text-anchor="start">Durable stores</text>
+<text x="25" y="1193" font-size="14" font-weight="500" fill="#176e69" text-anchor="start">Redis: cache + signaling</text>
+<text x="255" y="1218" font-size="16" font-weight="400" fill="#587184" text-anchor="start">Repeated service and store boxes refer to the same deployed components; lanes separate the four flows for readability.</text>
+</svg>
