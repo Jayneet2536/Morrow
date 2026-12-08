@@ -25,6 +25,17 @@ Use `ps` to check the services and `logs` if registration or generation fails. T
 
 For real email, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, and the SMTP authentication settings in this folder's `.env`. Set `SMTP_STARTTLS=true` for a STARTTLS server. `MAILPIT_PORT` controls the development mailbox port.
 
+### Docker download timeout
+
+The first build downloads its base images and dependencies. If Docker reports `TLS handshake timeout` while fetching `python:3.13-slim`, pull the image separately, then retry from `news-feed-system/`.
+
+```bash
+docker pull python:3.13-slim
+docker compose up -d --build --wait
+```
+
+If another image times out, pull the image named in the error. If pulls keep timing out, check Docker Desktop's connection to the registry. Docker reuses successful downloads and cached build steps when you retry.
+
 ### Google sign-in
 
 Create a Google OAuth **Web application** client with the authorized redirect URI `http://localhost:8080/api/v1/auth/google/callback`. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in this folder's `.env` and rerun Compose. For another hostname or port, set `PUBLIC_ORIGIN` and register the matching callback. Use an HTTPS origin when deploying publicly. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect)

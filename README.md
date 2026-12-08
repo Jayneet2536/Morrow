@@ -4,6 +4,11 @@ NewsAgent is a personalized social news app. It turns a reader’s interests int
 
 The original LangGraph workflow plans searches, researches Tavily articles and eligible YouTube transcripts, writes a digest, and checks its claims against the sources. The social app reuses that workflow in a separate Agent Service. The Planner runs on onboarding or preference edits, and background workers generate and distribute briefings at midnight in each reader’s time zone.
 
+![NewsAgent sign-in screen from the running React app](docs/newsagent-preview.png)
+
+- **Application:** React and FastAPI serve each reader’s own briefings and those shared by accepted friends. PostgreSQL stores posts and comments, Neo4j stores friendships, and Redis caches frequently read feeds and articles.
+- **Performance:** A local k6 burst with 1,000 simulated readers reduced feed-to-article p95 from 53.24 s to 37.76 s after a change to the internal auth client. All readers completed, and both runs missed the endpoint latency target. [Benchmark details](news-feed-system/README.md#load-test-the-local-feed)
+
 ### Quick start
 
 1. Install and start Docker Desktop in Linux container mode, or use Docker Engine with the Compose plugin.
@@ -19,7 +24,7 @@ The original LangGraph workflow plans searches, researches Tavily articles and e
 
 The startup command builds the React frontend and Python services, starts Nginx, PostgreSQL, Neo4j, Redis, Mailpit, and the workers, and applies the database migrations. Docker handles the frontend and Python dependencies. The stack can start without provider keys for local registration, social features, and the [sample feed API](news-feed-system/README.md#run-locally-with-sample-data). New briefings require provider credentials. Run `docker compose down` from `news-feed-system/` to stop the stack and keep the PostgreSQL and Neo4j volumes.
 
-See the [social app guide](news-feed-system/README.md) for Google sign-in, real SMTP email, and local troubleshooting. The [k6 instructions and benchmark results](news-feed-system/README.md#load-test-the-local-feed) cover feed and article reads under simulated load.
+See the [social app guide](news-feed-system/README.md) for Google sign-in, real SMTP email, [Docker download troubleshooting](news-feed-system/README.md#docker-download-timeout), and k6 instructions.
 
 ## Original news digest
 
